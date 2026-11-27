@@ -21,8 +21,6 @@ typedef struct
 	float beats;
 	float hspeed;
 	float sveloc;
-	uint8_t sign_num;
-	uint8_t sign_den;
 	// 每拍秒数 = 60/bpm * 4/beats，bpm/beats 变化时更新，热路径只做加法
 	double seconds_per_beat;
 } Context;
@@ -47,29 +45,12 @@ static inline bool parse_float_trimmed(String_View sv, float *out)
 }
 
 
-static int skip_comment(String_View *text, Context *ctx)
+static int skip_comment(String_View *text)
 {
 	if (sv_starts_with(*text, SV("||")))
 	{
-		sv_chop_left(text, 2);
-		String_View content = sv_chop_by_delim(text, '\n');
-
-		if (sv_starts_with(content, SV("s")))
-		{
-			sv_chop_left(&content, 1);
-
-			String_View num_sv;
-			if (!sv_try_chop_by_delim(&content, '/', &num_sv))
-				return 0;
-
-			uint8_t num, den;
-			if (!sv_try_parse_uint8(num_sv, &num) ||
-				!sv_try_parse_uint8(content, &den))
-				return 0;
-
-			ctx->sign_num = num;
-			ctx->sign_den = den;
-		}
+		//sv_chop_left(text, 2);
+		sv_chop_by_delim(text, '\n');
 		return 1;
 	}
 	else
@@ -160,7 +141,8 @@ static int parse_duration(
 			return 0;
 
 		*duration = 60 / ctx.bpm * 4 / div * beats;
-		*shoot_delay = 60 / ctx.bpm * 4 / ctx.sign_den;
+		// 默认 4/4 拍，每拍秒数 = 60 / bpm * 4 / 4
+		*shoot_delay = 60 / ctx.bpm;
 		break;
 	}
 	case 1: // [180#8:1] [180#0.2]   [#0.2]<-(hold only but it is also compatible with slide)
@@ -187,7 +169,7 @@ static int parse_duration(
 				return 0;
 
 			*duration = 60 / bpm * 4 / div * beats;
-			*shoot_delay = 60 / bpm * 4 / ctx.sign_den;
+			*shoot_delay = 60 / bpm;
 		}
 		else
 		{
@@ -196,7 +178,7 @@ static int parse_duration(
 				return 0;
 
 			*duration = absolute_duration;
-			*shoot_delay = 60 / (is_hold_absolute_duration ? ctx.bpm : bpm) * 4 / ctx.sign_den;
+			*shoot_delay = 60 / (is_hold_absolute_duration ? ctx.bpm : bpm);
 		}
 		break;
 	}
@@ -747,8 +729,6 @@ void cimai_parse_chart(SimaiChart *chart)
 		.beats = NAN,
 		.hspeed = 1,
 		.sveloc = 1,
-		.sign_num = 4,
-		.sign_den = 4,
 	};
 
 	String_View text = chart->fumen;
@@ -767,7 +747,7 @@ void cimai_parse_chart(SimaiChart *chart)
 		switch (text.data[0])
 		{
 		case '|':
-			if (!skip_comment(&text, &ctx))
+			if (!skip_comment(&text))
 				sv_chop_left(&text, 1);
 			break;
 		case '(':
@@ -808,8 +788,6 @@ void cimai_parse_chart(SimaiChart *chart)
 							.bpm = ctx.bpm,
 							.hspeed = ctx.hspeed,
 							.sveloc = ctx.sveloc,
-							.sign_num = ctx.sign_num,
-							.sign_den = ctx.sign_den,
 							.content = sv_from_parts(last_timing_end, text.data - last_timing_end),
 							.fumen_pos = text.data - chart_start,
 							.notes_first = notes_first,
@@ -834,8 +812,6 @@ void cimai_parse_chart(SimaiChart *chart)
 						.bpm = ctx.bpm,
 						.hspeed = ctx.hspeed,
 						.sveloc = ctx.sveloc,
-						.sign_num = ctx.sign_num,
-						.sign_den = ctx.sign_den,
 						.content = sv_from_parts(last_timing_end, text.data - last_timing_end),
 						.fumen_pos = text.data - chart_start,
 					};

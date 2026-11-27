@@ -170,12 +170,6 @@ namespace Cimai.Native
 
         public float sveloc;
 
-        [NativeTypeName("uint8_t")]
-        public byte sign_num;
-
-        [NativeTypeName("uint8_t")]
-        public byte sign_den;
-
         public String_View content;
 
         [NativeTypeName("size_t")]

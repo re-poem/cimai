@@ -141,8 +141,6 @@ typedef struct
 	float bpm;
 	float hspeed;
 	float sveloc;
-	uint8_t sign_num;
-	uint8_t sign_den;
 	String_View content;
 	size_t fumen_pos;
 
